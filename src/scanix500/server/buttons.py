@@ -97,6 +97,12 @@ class ButtonCollector:
         self._failing = False
         self._usb_id = get_scanner(CANOSCAN_8800F_ID).usb_id
 
+    @property
+    def collecting(self) -> bool:
+        """A button collection is open (pages wait to be merged): for the idle file."""
+        with self._lock:
+            return self._collection.is_open
+
     # -- one tick ---------------------------------------------------------
     def poll_once(self) -> None:
         if self._clock() >= self._retry_at:

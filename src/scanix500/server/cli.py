@@ -25,6 +25,7 @@ import time
 from xml.sax.saxutils import escape
 
 from scanix500 import __version__
+from scanix500.idle import IdleWriter
 from scanix500.i18n import choose_language, set_language, t
 from scanix500.collection import ScanCollection
 from scanix500.menubar.bridge import RealBackend, RemoteOptions
@@ -89,10 +90,15 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
                               cfg.collection_path)
     httpd = start_remote_server(cfg, backend, pairing, remote, server_context(cfg.cert_path, cfg.key_path),
                                 button_scans=button_store, button_events=events)
+    idle = None
     if not fake:
         ButtonWatcher(buttons, trigger).start()
         if collector is not None:
             collector.start()
+        # What dossiary-update reads before replacing this package (and, afterwards, its health check).
+        idle = IdleWriter(cfg.idle_path, __version__, lambda: trigger.scanning,
+                          lambda: collector is not None and collector.collecting)
+        idle.start()
     logging.info("scanix500-server %s listening on port %d as %s (%s)", __version__, cfg.port, cfg.name,
                  display_fingerprint(fingerprint))
     stopped = threading.Event()
@@ -102,6 +108,8 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
     except KeyboardInterrupt:
         pass
     httpd.shutdown()
+    if idle is not None:
+        idle.stop()
     if collector is not None:
         collector.stop()
         button_store.stop()

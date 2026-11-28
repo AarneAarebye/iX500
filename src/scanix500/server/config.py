@@ -46,6 +46,8 @@ class ServerConfig:
     def collection_path(self) -> Path: return self.state_dir / "collection"
     @property
     def button_scans_path(self) -> Path: return self.state_dir / "button-scans"
+    @property
+    def idle_path(self) -> Path: return self.state_dir / "idle.json"
 
 
 def load_config(path: Path | None = None) -> ServerConfig:

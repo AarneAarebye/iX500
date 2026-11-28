@@ -21,6 +21,7 @@ from scanix500.menubar.bridge_settings import (
 )
 from scanix500.menubar.pairing import PairingStore, default_pairing_path
 from scanix500 import __version__
+from scanix500.idle import IdleWriter, default_idle_path
 from scanix500.menubar.button_watcher import BUTTON_READERS, FINISH, resolve_device_name, sane_exit
 from scanix500.menubar.collecting import (
     FinishOutcome,
@@ -146,6 +147,16 @@ class ScanixMenuBarApp(rumps.App):
             self._bridge_server = None
             rumps.notification(title=t("Scan bridge unavailable"), subtitle="", message=str(e))
         self._bridge_status_item.title = self._bridge_status_title()
+        # What Dossiary Sync reads before replacing this copy (and, afterwards, its health check).
+        self._idle = IdleWriter(default_idle_path(), __version__, lambda: self._scanning, self._collection_open)
+        self._idle.start()
+
+    def _collection_open(self) -> bool:
+        collector = getattr(self, "_collector", None)
+        try:
+            return collector is not None and collector.is_open
+        except Exception:  # noqa: BLE001 - the idle file must not raise
+            return False
 
     def _show(self, state: str) -> None:
         """Shows the "idle", "scanning" or "collecting" state: the template

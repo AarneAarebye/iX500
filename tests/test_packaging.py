@@ -156,3 +156,25 @@ def test_beep_env_device_wins(tmp_path):
            "SCANIX500_BEEP_DEVICE": "plughw:3,0"}
     subprocess.run(["/bin/sh", str(BEEP), "bw"], env=env, check=True)
     assert log.read_text().splitlines() == [f"-q -D plughw:3,0 {SOUNDS}/press.wav"]
+
+
+def test_package_files_are_readable_whatever_the_checkout_says(tmp_path):
+    """0.12.0's first build: a 0600 __init__.py in the checkout went into the package, owned by root, and
+    scanix500-server (user scanix500) crashed at import. build-deb.sh sets the modes itself."""
+    import shutil
+    import stat
+    import subprocess
+    if shutil.which("dpkg-deb") is None:
+        import pytest
+        pytest.skip("needs dpkg-deb")
+    root = Path(__file__).resolve().parents[1]
+    copy = tmp_path / "repo"
+    shutil.copytree(root, copy, ignore=shutil.ignore_patterns(".git", ".venv", "dist", "__pycache__"))
+    (copy / "src" / "scanix500" / "__init__.py").chmod(0o600)
+    out = subprocess.run(["sh", str(copy / "packaging" / "debian" / "build-deb.sh")], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    listing = subprocess.run(["dpkg-deb", "-c", out], capture_output=True, text=True, check=True).stdout
+    modes = {line.split()[-1]: line.split()[0] for line in listing.splitlines()}
+    assert modes["./usr/lib/scanix500/scanix500/__init__.py"] == "-rw-r--r--"
+    assert all(m[7] == "r" for m in modes.values()), [p for p, m in modes.items() if m[7] != "r"]
+    assert modes["./usr/bin/scanix500-server"] == "-rwxr-xr-x"

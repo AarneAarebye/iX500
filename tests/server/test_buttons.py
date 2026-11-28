@@ -437,3 +437,12 @@ def test_sane_exit_without_sane_installed_is_harmless(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "sane", None)  # import raises ImportError
     buttons.sane_exit()
+
+
+def test_collecting_while_pages_wait(tmp_path):
+    r = Rig(tmp_path, [C, FINISH])
+    assert not r.collector.collecting
+    r.tick()
+    assert r.collector.collecting
+    r.tick()
+    assert not r.collector.collecting

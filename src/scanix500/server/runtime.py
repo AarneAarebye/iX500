@@ -30,6 +30,12 @@ class ServerScanTrigger:
     def __init__(self, run: Callable[[Profile], ScanResult] = run_scan):
         self._run = run
         self._lock = threading.Lock()
+        self._scanning = False
+
+    @property
+    def scanning(self) -> bool:
+        """A scan runs (not just a short button read holding the lock): for the idle file."""
+        return self._scanning
 
     @property
     def busy(self) -> bool:
@@ -50,12 +56,14 @@ class ServerScanTrigger:
         # reads the 8800F, and a client's request should not fail over that.
         if not self._lock.acquire(timeout=BUSY_WAIT_SECONDS):
             raise ScanBusyError()
+        self._scanning = True
         try:
             try:
                 return self._run(profile)
             except Exception as e:  # noqa: BLE001 - always answer
                 return ScanResult(ok=False, partial=False, message=str(e), output_paths=[])
         finally:
+            self._scanning = False
             self._lock.release()
 
 

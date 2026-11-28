@@ -123,3 +123,19 @@ def test_watcher_restarts_sane_when_the_scanner_cannot_be_found_or_read():
     with pytest.raises(OSError):
         failing.poll_once()
     assert resets == ["missing", "failing"]
+
+
+def test_trigger_says_scanning_only_while_a_scan_runs():
+    started, release = threading.Event(), threading.Event()
+    def slow(profile):
+        started.set(); release.wait(5)
+        return ScanResult(True, False, "done", [])
+    trigger = ServerScanTrigger(run=slow)
+    assert not trigger.scanning
+    with trigger.exclusive():  # a button read holds the lock but is no scan
+        assert trigger.busy and not trigger.scanning
+    t = threading.Thread(target=trigger.trigger, args=(PROFILE,)); t.start()
+    started.wait(5)
+    assert trigger.scanning
+    release.set(); t.join()
+    assert not trigger.scanning

@@ -29,7 +29,10 @@ install -m 0644 "$HERE/conffiles" "$STAGE/DEBIAN/conffiles"
 SIZE=$(du -sk "$STAGE" | cut -f1)
 sed -e "s/@VERSION@/$VERSION/" -e "s/@SIZE@/$SIZE/" "$HERE/control.in" > "$STAGE/DEBIAN/control"
 (cd "$STAGE" && find . -type f ! -path './DEBIAN/*' -exec md5sum {} + | sed 's|  \./|  |' > DEBIAN/md5sums)
+# Modes come from here, never from the checkout: a file that is 0600 there (an editor's or sed -i's doing) would leave
+# the service user unable to import the package (0.12.0's first build crashed scanix500-server that way).
 find "$STAGE" -type d -exec chmod 0755 {} +
+find "$STAGE/usr/lib/scanix500" "$STAGE/usr/share" "$STAGE/etc" "$STAGE/lib" -type f -exec chmod 0644 {} +
 mkdir -p "$ROOT/dist"
 OUT="$ROOT/dist/scanix500-server_${VERSION}_all.deb"
 dpkg-deb --root-owner-group --build "$STAGE" "$OUT" >/dev/null

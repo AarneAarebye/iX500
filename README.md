@@ -86,16 +86,58 @@ commands for that session.
 To run scanix500 from an installed copy rather than this checkout (so
 switching branches here doesn't change the scanner software in use):
 
-    scripts/install-app.sh v0.11.5
+    scripts/install-app.sh v0.12.0
 
-It installs that tag into `/Applications/Dossiary/scanix500/` (a new
-`venvs/<version>-<time>` folder, with `venv` pointing at it), points the
-`com.scanix500.menubar` LaunchAgent there (log:
-`~/Library/Logs/scanix500.log`), and links `/opt/homebrew/bin/scanix500` to
-it. It checks the new copy (`scanix500 --version`, `import sane`) before
-switching; if anything fails up to then, the installed copy keeps running
-untouched. Run it again with a newer tag to update. Needs the Homebrew
-packages from "Install" above.
+This builds a release (using `scripts/build-mac-release.sh`, packaging each
+Python dependency as a wheel from PyPI, and compiling `python-sane` against
+Homebrew’s SANE), then runs its `install-release.sh` installer, the same
+installer Dossiary Sync uses for hub-based updates.
+
+It installs to `/Applications/Dossiary/scanix500/`, creates a new
+`venvs/<version>-<time>` environment, and points `venv` to it. It also
+configures the `com.scanix500.menubar` LaunchAgent to use that environment
+(log: `~/Library/Logs/scanix500.log`) and links `/opt/homebrew/bin/scanix500`
+to it.
+
+Before switching, it checks the new installation (`scanix500 --version` and
+`import sane`) and waits until no scan is running and no button collection is
+open. If anything fails before the switch, the installed copy continues
+running unchanged. After the switch, the new menu bar app must write an idle
+file (`~/Library/Application Support/scanix500/idle.json`) identifying the new
+version within two minutes; otherwise, the previous environment is restored.
+The previous environment is kept.
+
+Run it again with a newer tag to update. Tags earlier than v0.12.0 can no
+longer be installed this way. This requires the Homebrew packages listed in
+“Install” above.
+
+### Updates through Dossiary’s hub
+
+On Macs running Dossiary Sync 0.34.0 or later and paired with a Dossiary hub,
+and on the hub Pi, releases published on the hub install automatically:
+
+    scripts/build-mac-release.sh v0.12.1
+    #   -> dist/scanix500-0.12.1-macos-arm64-py3.13.tar.gz
+    dossiary-sync release publish --component scanix500 --version 0.12.1 --min-hub 0.34.0 dist/scanix500-0.12.1-macos-arm64-py3.13.tar.gz
+    dossiary-sync release publish --component scanix500-server --version 0.12.1 --min-hub 0.34.0 dist/scanix500-server_0.12.1_all.deb
+
+The Mac release is compatible only with Macs using the architecture and
+Homebrew Python minor version for which it was built. Other Macs hold the
+update and notify their administrator, as they do when a Homebrew formula is
+missing.
+
+The hub Pi installs `scanix500-server` with apt once no scan is running and no
+button collection is open (`/var/lib/scanix500/idle.json`). It checks that the
+new version starts within three minutes; if not, it restores the previous
+package.
+
+Only the hub Pi updates itself. Other Pis, such as a spare, must be updated
+manually with apt.
+
+After installing `scanix500-server` by hand on the hub Pi, keep that package
+so the first update through the hub can be undone:
+
+    sudo dossiary-sync updates keep-package ./scanix500-server_<version>_all.deb
 
 ## Network scan server (Raspberry Pi)
 
