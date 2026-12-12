@@ -208,11 +208,16 @@ is not opened), so an unplugged scanner disappears from the picker. On the Pi, S
   200 MB is free on the state folder's disk.
 - **Button scan protocol** (remote mode only, bearer token required):
   `GET /button-scans` lists the waiting PDFs (`id`, `name`, `pages`, `bytes`,
-  `created`, `ocr` as `pending|done|failed`), `GET /button-scans/<id>` returns
+  `created`, `ocr` as `pending|done|failed|skipped`), `GET /button-scans/<id>` returns
   the PDF (header `X-Scanix500-Ocr: pending` while the text is not yet
   recognised) and `DELETE /button-scans/<id>` removes it; `GET /health` adds
   `"buttonScans": true`. Details: `docs/superpowers/specs/2026-11-10-pi-button-scans-design.md`
   and `docs/superpowers/plans/2026-11-10-pi-button-scans.md`.
+- **No OCR on the Pi (0.13.0):** a finished button scan is stored with `ocr`
+  `skipped`, without a text layer, and is ready to pick up at once. Dossiary Scan
+  Helper (0.8.0 and later) makes it searchable with Vision on the Mac when it picks it
+  up. ocrmypdf on a Pi 4 took minutes for a multi-page scan, and the Mac waited for
+  it. Older helpers wait up to 30 minutes for a `skipped` scan: update the helper first.
 - Its pages are not trimmed, snapped to a paper size or checked for blankness:
   the lid is white and a scan is one page. A smaller sheet leaves white margin.
 - **Photos:** a scan can come back as a JPEG or PNG instead of a PDF (`--format jpeg|png`

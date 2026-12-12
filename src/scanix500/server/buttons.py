@@ -195,7 +195,9 @@ class ButtonCollector:
         """Every PDF the scan produced becomes a page, or is kept; none is lost."""
         produced = {Path(p) for p in paths if Path(p).is_file()}
         produced |= {p for p in folder.glob("*.pdf") if p.is_file()}
-        settings = CollectionSettings(skip_ocr=False, ocr_languages=list(_DEFAULT_LANGUAGES), scanner=CANOSCAN_8800F_ID)
+        # No OCR on the Pi (0.13.0): the Mac's Scan Helper makes the PDF searchable with Vision when it picks it up, so a
+        # finished scan is ready at once instead of after minutes of ocrmypdf on the Pi.
+        settings = CollectionSettings(skip_ocr=True, ocr_languages=list(_DEFAULT_LANGUAGES), scanner=CANOSCAN_8800F_ID)
         for path in sorted(produced):
             added = False
             if _page_count(path) == 1:
@@ -259,11 +261,11 @@ class ButtonCollector:
                         return None
         except ScanBusyError:
             return None
-        self._deliver_finished(settings.skip_ocr if settings else False,
+        self._deliver_finished(settings.skip_ocr if settings else True,
                                settings.ocr_languages if settings else None)
         return path
 
-    def _deliver_finished(self, skip_ocr: bool = False, languages: list[str] | None = None) -> None:
+    def _deliver_finished(self, skip_ocr: bool = True, languages: list[str] | None = None) -> None:
         if not self._finished.is_dir():
             return
         for path in sorted(self._finished.glob("*.pdf")):

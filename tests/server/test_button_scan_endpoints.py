@@ -62,7 +62,7 @@ def test_list_is_oldest_first_with_ocr_states(env):
     scans = json.loads(raw)["scans"]
     assert status == 200 and headers["Content-Type"].startswith("application/json")
     assert [s["id"] for s in scans] == [first, second]
-    assert [s["ocr"] for s in scans] == ["done", "pending"]
+    assert [s["ocr"] for s in scans] == ["skipped", "pending"]
     assert set(scans[0]) == {"id", "name", "pages", "bytes", "created", "ocr"}
 
 
@@ -150,7 +150,7 @@ def test_local_mode_has_no_button_scans(tmp_path):
 def test_fake_store_has_the_two_fixed_scans(tmp_path):
     from scanix500.menubar.fakes import fake_button_scan_store
     scans = fake_button_scan_store(tmp_path / "fake").list()
-    assert [(s["name"], s["ocr"]) for s in scans] == [("fake-1.pdf", "done"), ("fake-2.pdf", "pending")]
+    assert [(s["name"], s["ocr"]) for s in scans] == [("fake-1.pdf", "skipped"), ("fake-2.pdf", "pending")]
 
 
 def _health(base, token=None):

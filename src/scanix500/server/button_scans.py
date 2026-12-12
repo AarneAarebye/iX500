@@ -109,7 +109,7 @@ class ButtonScanStore:
                 os.replace(tmp, self._pdf(scan_id))  # the PDF first, then the JSON that makes it visible
                 created = datetime.fromtimestamp(self._clock(), timezone.utc).isoformat()
                 self._write_meta(scan_id, {"name": name, "pages": pages, "created": created,
-                                           "ocr": "done" if skip_ocr else "pending", "languages": list(languages)})
+                                           "ocr": "skipped" if skip_ocr else "pending", "languages": list(languages)})
             except BaseException:
                 tmp.unlink(missing_ok=True)
                 self._remove(scan_id)

@@ -63,10 +63,13 @@ def test_add_lists_pending(root, tmp_path):
     assert store.waiting == 1
 
 
-def test_skip_ocr_is_done(root, tmp_path):
-    store = ButtonScanStore(root, ocr=copy_ocr(), clock=Clock())
+def test_skip_ocr_is_skipped(root, tmp_path):
+    """A scan without OCR says so: the client (the Mac's Scan Helper) makes it searchable itself."""
+    calls = []
+    store = ButtonScanStore(root, ocr=copy_ocr(calls), clock=Clock())
     add(store, tmp_path, skip_ocr=True)
-    assert store.list()[0]["ocr"] == "done"
+    assert store.list()[0]["ocr"] == "skipped"
+    assert store.run_next() is False and calls == [], "nothing for the OCR worker"
     assert store.run_next() is False
 
 
