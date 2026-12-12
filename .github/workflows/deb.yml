@@ -41,12 +41,12 @@ jobs:
           test -x /usr/bin/scanix500-server && test -x /usr/bin/scanix500
           getent passwd scanix500
           test -f /etc/scanix500/sane.d/dll.conf
-          grep -q SANE_CONFIG_DIR /lib/systemd/system/scanix500-server.service
+          grep -q SANE_CONFIG_DIR /usr/lib/systemd/system/scanix500-server.service
           test -f /var/lib/scanix500/tls/cert.pem
           test "$(stat -c %U /var/lib/scanix500/tls/key.pem)" = scanix500
           grep -q "_dossiary-scan._tcp" /etc/avahi/services/scanix500.service
           test -L /etc/systemd/system/multi-user.target.wants/scanix500-server.service
-          systemd-analyze verify /lib/systemd/system/scanix500-server.service
+          systemd-analyze verify /usr/lib/systemd/system/scanix500-server.service
           scanix500-server --version
       - name: Server answers over HTTPS
         run: |

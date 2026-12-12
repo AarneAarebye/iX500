@@ -204,7 +204,9 @@ aimed at a human reader.
   Pushing the tag also builds `scanix500-server_<version>_all.deb`
   (`.github/workflows/deb.yml`: lintian, an install test in
   `debian:bookworm` and `debian:trixie`, then attached to the release); the package files live
-  in `packaging/debian/`.
+  in `packaging/debian/`. Since 0.13.1 the unit is in `/usr/lib/systemd/system` (lintian's `aliased-location`
+  error failed the build for v0.12.0 and v0.13.0, so those have no package on GitHub); the upgrade from a `/lib` package
+  keeps the file (dpkg sees it is the same one).
 - **Silent 8800F on the Pi (0.10.4)**: `ButtonCollector` logs state transitions only (USB appeared/disappeared, SANE device resolved, resolve failed: WARNING once per episode, then every 20th failed retry) and retries the device lookup after `RESOLVE_RETRY_TICKS = 4` (~6 s) instead of 30 s. `pixma_button_overrides` still returns None on any failure but logs the exception (first of a run of consecutive failures, then every 100th). The Mac app's own constants are unchanged.
 - **SANE restart per read (0.10.5)** -- `ButtonCollector` reads buttons and resolves the 8800F through `_read_fresh`/`_resolve_fresh` (`server/buttons.py`), which call `sane.exit()` afterwards. A long-lived process that keeps SANE initialised across a power-cycle of the scanner reads it through a stale USB handle (`Invalid argument`) until the service restarts. The Mac menu bar app is unchanged.
 - **Scanner choice in the profile form (0.10.6)** -- plan `docs/superpowers/plans/2026-11-10-profile-scanner-choice.md`. The Add/Edit Profile window has a "Scanner:" dropdown (`scanner_choices()`); `profile_for_scanner()` (`menubar/profiles.py`, pure, tested) makes the 8800F single-page (`duplex` and `split_on_blank` off, unoffered resolution/colour/format/area back to 300/color/pdf/a4) and changes only `scanner` for the iX500. The form greys out and unchecks the split box for the 8800F and restores it for the iX500. `build_profile` now starts from the edited profile (`dataclasses.replace`), so fields the form does not show are no longer reset. The dropdown itself is AppKit and was not clicked in a test.
