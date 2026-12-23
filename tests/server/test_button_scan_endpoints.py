@@ -190,3 +190,17 @@ def test_health_has_no_button_event_without_a_store(tmp_path):
         assert "buttonEvent" not in body and "buttonScans" not in body
     finally:
         httpd.shutdown()
+
+
+def test_with_the_tray_helpers_find_nothing(tmp_path):
+    from scanix500.server.button_scans import NoButtonScans
+    httpd, base, token = _serve(tmp_path, NoButtonScans(), events=ButtonEvents())
+    try:
+        body = _health(base, token)
+        assert "buttonScans" not in body and "buttonEvent" not in body
+        status, raw, _ = call(base, "/button-scans", token=token)
+        assert status == 200 and json.loads(raw) == {"scans": []}
+        for method in ("GET", "DELETE"):
+            assert call(base, "/button-scans/" + "a" * 22, method, token)[0] == 404
+    finally:
+        httpd.shutdown()

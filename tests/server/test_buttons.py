@@ -446,3 +446,38 @@ def test_collecting_while_pages_wait(tmp_path):
     assert r.collector.collecting
     r.tick()
     assert not r.collector.collecting
+
+
+def tray_rig(tmp_path, reads, free=10**10):
+    from dataclasses import replace
+    from scanix500.server.button_scans import tray_store
+    r = Rig(tmp_path, reads, free=free)
+    tray = tmp_path / "tray"
+    (tray / "removed").mkdir(parents=True)
+    r.cfg = replace(r.cfg, scans_to="tray", tray_path=tray)
+    r.store = tray_store(tray, ocr=lambda a, b, c: Path(b).write_bytes(Path(a).read_bytes()))
+    r.collector = ButtonCollector(r.collection, r.store, r.trigger, r.cfg, read=r._read, resolve=r._resolve,
+                                  usb=lambda: r.usb, free_bytes=lambda p: r.free, clock=lambda: r.now[0],
+                                  recognize=True, source="8800f")
+    return r
+
+
+def test_a_finished_collection_goes_to_the_tray_and_is_recognised(tmp_path):
+    import json
+    r = tray_rig(tmp_path, [C, C, FINISH])
+    r.tick(3)
+    (entry,) = r.store.list()
+    assert entry["pages"] == 2 and entry["ocr"] == "pending"
+    meta = json.loads((r.cfg.tray_path / f"{entry['id']}.json").read_text())
+    assert meta["source"] == "8800f" and meta["languages"] == ["deu", "eng"] and meta["incomplete"] is False
+    r.store.run_next()
+    assert r.store.list()[0]["ocr"] == "done"
+
+
+def test_the_tray_needs_500_mb(tmp_path):
+    r = tray_rig(tmp_path, [C, C], free=499 * 1024 * 1024)
+    r.tick()
+    assert r.profiles == []
+    r.free = 500 * 1024 * 1024
+    r.tick()
+    assert len(r.profiles) == 1

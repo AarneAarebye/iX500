@@ -98,3 +98,18 @@ def test_percent_in_the_feedback_command_is_kept_literally(tmp_path):
     conf = tmp_path / "server.conf"
     conf.write_text("[server]\nbutton_feedback_command = /bin/sh -c 'date +%T'\n")
     assert load_config(conf).button_feedback_command == "/bin/sh -c 'date +%T'"
+
+
+def test_scans_to(tmp_path, monkeypatch):
+    monkeypatch.delenv("SCANIX500_TRAY_DIR", raising=False)
+    conf = tmp_path / "server.conf"
+    conf.write_text("[server]\n")
+    cfg = load_config(conf)
+    assert cfg.tray is False and str(cfg.tray_path) == "/var/lib/dossiary-scans"
+    conf.write_text("[server]\nscans_to = tray\n")
+    monkeypatch.setenv("SCANIX500_TRAY_DIR", str(tmp_path / "t"))
+    cfg = load_config(conf)
+    assert cfg.tray is True and cfg.tray_path == tmp_path / "t"
+    conf.write_text("[server]\nscans_to = elsewhere\n")
+    with pytest.raises(ValueError, match="server.conf: scans_to must be helper or tray"):
+        load_config(conf)

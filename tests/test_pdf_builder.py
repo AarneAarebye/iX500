@@ -268,3 +268,15 @@ def test_ocr_pdf_page_by_page_keeps_the_input_title(tmp_path):
     with patch("scanix500.pdf_builder.subprocess.run", side_effect=fake_run):
         ocr_pdf(src, tmp_path / "result.pdf", ["deu"])
     assert PdfReader(str(tmp_path / "result.pdf")).metadata.title == "scan_2026-10-15_220004"
+
+
+def test_ocr_pdf_at_low_priority(tmp_path, monkeypatch):
+    from scanix500 import pdf_builder
+    calls = []
+    monkeypatch.setattr(pdf_builder.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(pdf_builder.subprocess, "run", lambda args, **kw: calls.append(args))
+    pdf_builder.ocr_pdf(tmp_path / "a.pdf", tmp_path / "b.pdf", ["deu"], nice=10)
+    assert calls[0][:5] == ["nice", "-n", "10", "ocrmypdf", "-l"]
+    monkeypatch.setattr(pdf_builder.shutil, "which", lambda name: None)
+    with pytest.raises(pdf_builder.OcrFailed):
+        pdf_builder.ocr_pdf(tmp_path / "a.pdf", tmp_path / "b.pdf", ["deu"], nice=10)

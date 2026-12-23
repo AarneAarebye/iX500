@@ -29,6 +29,7 @@ from scanix500.server.runtime import ServerScanTrigger
 logger = logging.getLogger(__name__)
 
 MIN_FREE_BYTES = 200 * 1024 * 1024
+TRAY_MIN_FREE_BYTES = 500 * 1024 * 1024  # a hub also holds the libraries
 RETRY_AFTER_SECONDS = 300  # after a failed merge or delivery
 RESOLVE_RETRY_TICKS = 4  # ~6 s: a scanner still initialising must not swallow presses for long
 RESOLVE_FAIL_LOG_EVERY = 20  # after the first failure of an episode, log every 20th failed retry
@@ -76,11 +77,12 @@ class ButtonCollector:
                  resolve: Callable[[str], str | None] = _resolve_fresh,
                  usb: Callable[[], set] = usb_ids, free_bytes: Callable[[Path], int] = _free_bytes,
                  clock: Callable[[], float] = time.time, interval: float = 1.5,
-                 events: ButtonEvents | None = None):
+                 events: ButtonEvents | None = None, recognize: bool = False, source: str = ""):
         self._collection, self._store, self._trigger, self._cfg = collection, store, trigger, cfg
         self._read, self._resolve, self._usb, self._free_bytes = read, resolve, usb, free_bytes
         self._clock, self._interval = clock, interval
         self._events = events
+        self._recognize, self._source = recognize, source  # the tray: text is recognised here
         self._lock = threading.Lock()  # ScanCollection is not thread-safe
         self._device: str | None = None
         self._resolve_wait = 0
@@ -165,6 +167,9 @@ class ButtonCollector:
     # -- pages ------------------------------------------------------------
     def scan_page(self, overrides: dict) -> None:
         self._tmp.mkdir(parents=True, exist_ok=True)
+        if self._cfg.tray and self._free_bytes(self._cfg.tray_path) < TRAY_MIN_FREE_BYTES:
+            logger.warning("Button scan refused: less than 500 MB free.")
+            return
         if self._free_bytes(self._cfg.state_dir) < MIN_FREE_BYTES:
             logger.warning("%s", t("Button scan refused: less than 200 MB free."))
             return
@@ -275,8 +280,8 @@ class ButtonCollector:
                 continue
             try:
                 with self._lock:
-                    self._store.add(path, path.name, pages, skip_ocr=skip_ocr,
-                                    languages=list(languages or _DEFAULT_LANGUAGES))
+                    self._store.add(path, path.name, pages, skip_ocr=skip_ocr and not self._recognize,
+                                    languages=list(languages or _DEFAULT_LANGUAGES), source=self._source)
                 self._failing = False
             except Exception as e:  # noqa: BLE001
                 self._fail("Could not add a finished scan to the waiting list", e)

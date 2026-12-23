@@ -178,3 +178,15 @@ def test_package_files_are_readable_whatever_the_checkout_says(tmp_path):
     assert modes["./usr/lib/scanix500/scanix500/__init__.py"] == "-rw-r--r--"
     assert all(m[7] == "r" for m in modes.values()), [p for p, m in modes.items() if m[7] != "r"]
     assert modes["./usr/bin/scanix500-server"] == "-rwxr-xr-x"
+
+
+# --- the tray shared with dossiary-sync (0.14.0) ---
+
+def test_the_package_makes_the_tray_and_never_deletes_it():
+    postinst = (DEB / "postinst").read_text()
+    assert "install -d -o root -g dossiary-scans -m 2770 /var/lib/dossiary-scans /var/lib/dossiary-scans/removed" in postinst
+    assert "adduser scanix500 dossiary-scans" in postinst
+    deletes = [l for l in (DEB / "postrm").read_text().splitlines() if "rm -" in l]
+    assert deletes and not any("dossiary-scans" in l for l in deletes)
+    unit = (DEB / "scanix500-server.service").read_text()
+    assert re.search(r"^ReadWritePaths=-/var/lib/dossiary-scans$", unit, re.M)

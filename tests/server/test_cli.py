@@ -234,3 +234,49 @@ def test_status_shows_the_button_feedback_command_only_when_set(state, capsys, m
     monkeypatch.setenv("SCANIX500_CONFIG", str(conf))
     main(["status"]); out = capsys.readouterr().out
     assert "Button feedback command: /usr/local/bin/beep" in out
+
+
+def _tray(state, monkeypatch, make=True):
+    tray = state.parent / "tray"
+    if make:
+        (tray / "removed").mkdir(parents=True)
+    conf = state.parent / "tray.conf"
+    conf.write_text("[server]\nscans_to = tray\n")
+    monkeypatch.setenv("SCANIX500_CONFIG", str(conf))
+    monkeypatch.setenv("SCANIX500_TRAY_DIR", str(tray))
+    return tray
+
+
+def test_status_shows_the_tray(state, capsys, monkeypatch):
+    from scanix500.server.button_scans import tray_store
+    monkeypatch.setattr("scanix500.server.cli.resolve_device_name", lambda: None)
+    store = tray_store(_tray(state, monkeypatch), ocr=lambda a, b, c: b.write_bytes(a.read_bytes()))
+    state.mkdir()
+    for name in ("a.pdf", "b.pdf"):
+        store.add(_pdf(state / name), name, 1, skip_ocr=False, languages=[])
+    store.run_next()
+    main(["status"]); out = capsys.readouterr().out
+    assert "Scans go to: “New scans” in Dossiary (2 waiting, 1 still being recognized)" in out
+    assert "Waiting for pickup" not in out
+
+
+@pytest.mark.parametrize("folder", [True, False])
+def test_run_with_the_tray(state, monkeypatch, folder):
+    """Helpers get the empty list; without the folder the service still runs, for everything but the buttons."""
+    import threading
+    from scanix500.server.button_scans import NoButtonScans
+    _tray(state, monkeypatch, make=folder)
+    main(["init"])
+    seen, collectors = {}, []
+    monkeypatch.setattr("scanix500.server.cli.OcrJobQueue.start", lambda self: None)
+    monkeypatch.setattr("scanix500.server.cli.ButtonScanStore.start", lambda self: None)
+    monkeypatch.setattr("scanix500.server.cli.ButtonWatcher.start", lambda self: None)
+    monkeypatch.setattr("scanix500.server.cli.ButtonCollector.start", lambda self: collectors.append(self))
+    monkeypatch.setattr("scanix500.server.cli.start_remote_server",
+                        lambda *a, **k: seen.update(k) or type("H", (), {"shutdown": lambda s: None})())
+    monkeypatch.setattr(threading.Event, "wait", lambda self, *a: True)
+    assert main(["run"]) == 0
+    assert isinstance(seen["button_scans"], NoButtonScans)
+    assert len(collectors) == (1 if folder else 0)
+    if folder:
+        assert collectors[0]._recognize and collectors[0]._source == "8800f"

@@ -1,5 +1,6 @@
 import logging
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -81,18 +82,23 @@ OCR_WHOLE_FILE_TIMEOUT = 30 * 60
 OCR_PAGE_TIMEOUT = 10 * 60
 
 
-def _ocrmypdf(input_path: Path, output_path: Path, languages: str, timeout: float) -> None:
-    subprocess.run(["ocrmypdf", "-l", languages, "--deskew", str(input_path), str(output_path)],
+def _ocrmypdf(input_path: Path, output_path: Path, languages: str, timeout: float, nice: int = 0) -> None:
+    prefix = ["nice", "-n", str(nice)] if nice else []  # not preexec_fn: unsafe in a program with threads
+    subprocess.run([*prefix, "ocrmypdf", "-l", languages, "--deskew", str(input_path), str(output_path)],
                    check=True, capture_output=True, timeout=timeout)
 
 
-def ocr_pdf(input_path: Path, output_path: Path, languages: list[str]) -> None:
+def ocr_pdf(input_path: Path, output_path: Path, languages: list[str], *, nice: int = 0) -> None:
     """Makes a searchable copy of an image-only PDF. Tries the whole file
     first; if that fails, each page on its own, keeping a page OCR can't
-    read without text. Raises OcrFailed when nothing could be made."""
+    read without text. Raises OcrFailed when nothing could be made. `nice`
+    lowers ocrmypdf's priority."""
     codes = "+".join(dict.fromkeys(languages)) or OCR_LANGUAGE
+    if nice and shutil.which("ocrmypdf") is None:  # `nice` itself would start and only then fail
+        raise OcrFailed("ocrmypdf isn't installed, so the scan couldn't be made searchable.")
+    extra = {"nice": nice} if nice else {}
     try:
-        _ocrmypdf(input_path, output_path, codes, OCR_WHOLE_FILE_TIMEOUT)
+        _ocrmypdf(input_path, output_path, codes, OCR_WHOLE_FILE_TIMEOUT, **extra)
         return
     except FileNotFoundError as e:
         raise OcrFailed("ocrmypdf isn't installed, so the scan couldn't be made searchable.") from e
@@ -114,7 +120,7 @@ def ocr_pdf(input_path: Path, output_path: Path, languages: list[str]) -> None:
                 writer.write(f)
             done = Path(tmp) / f"page_{i}.ocr.pdf"
             try:
-                _ocrmypdf(single, done, codes, OCR_PAGE_TIMEOUT)
+                _ocrmypdf(single, done, codes, OCR_PAGE_TIMEOUT, **extra)
                 page_paths.append(done)
             except FileNotFoundError as e:
                 raise OcrFailed("ocrmypdf isn't installed, so the scan couldn't be made searchable.") from e

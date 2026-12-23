@@ -16,6 +16,7 @@ _RESOLUTIONS = (150, 300, 600, 1200)  # only those an A4 page allows within MAX_
 DEFAULT_REMOTE_PORT = 8767
 DEFAULT_CONFIG = Path("/etc/scanix500/server.conf")
 DEFAULT_STATE_DIR = Path("/var/lib/scanix500")
+DEFAULT_TRAY_DIR = Path("/var/lib/dossiary-scans")  # shared with dossiary-sync, made by either package
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,13 @@ class ServerConfig:
     button_custom_mode: str = "gray"
     button_custom_resolution: int = 300
     button_feedback_command: str = ""
+    scans_to: str = "helper"
+    tray_path: Path = DEFAULT_TRAY_DIR
 
+    @property
+    def tray(self) -> bool:
+        """Button scans go to Dossiary's tray on this hub instead of waiting for a Scan Helper."""
+        return self.scans_to == "tray"
     @property
     def tls_dir(self) -> Path: return self.state_dir / "tls"
     @property
@@ -87,6 +94,10 @@ def load_config(path: Path | None = None) -> ServerConfig:
         shlex.split(raw_cmd)
     except ValueError as exc:
         raise ValueError(f"{path}: button_feedback_command is not a valid command line: {exc}") from None
+    scans_to = section.get("scans_to", "helper").strip()
+    if scans_to not in ("helper", "tray"):
+        raise ValueError(f"{path}: scans_to must be helper or tray, not “{scans_to}”.")
     return ServerConfig(port=port, name=name, state_dir=Path(state), collect_timeout_minutes=timeout,
                         button_custom_mode=mode, button_custom_resolution=resolution,
-                        button_feedback_command=raw_cmd)
+                        button_feedback_command=raw_cmd, scans_to=scans_to,
+                        tray_path=Path(os.environ.get("SCANIX500_TRAY_DIR") or DEFAULT_TRAY_DIR))

@@ -12,6 +12,11 @@ if [ "$1" = "configure" ]; then
         adduser scanix500 audio >/dev/null
     fi
     install -d -o scanix500 -g scanix500 -m 0750 /var/lib/scanix500
+    # The tray of new scans (0.14.0), shared with dossiary-sync: the group's members write and read each other's files.
+    # dossiary-sync's postinst does the same, whichever package comes first.
+    getent group dossiary-scans >/dev/null || addgroup --system dossiary-scans
+    adduser scanix500 dossiary-scans >/dev/null
+    install -d -o root -g dossiary-scans -m 2770 /var/lib/dossiary-scans /var/lib/dossiary-scans/removed
     if [ ! -f /var/lib/scanix500/tls/cert.pem ]; then
         runuser -u scanix500 -- scanix500-server init >/dev/null
     fi

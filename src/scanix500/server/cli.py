@@ -35,7 +35,7 @@ from scanix500.menubar.ocr_jobs import OcrJobQueue
 from scanix500.menubar.pairing import SERVER_CODE_LIFETIME_SECONDS, SharedWindowPairingStore
 from scanix500.server.button_pairing import ButtonPairing
 from scanix500.server.button_events import ButtonEvents
-from scanix500.server.button_scans import ID_RE, ButtonScanStore
+from scanix500.server.button_scans import ID_RE, ButtonScanStore, NoButtonScans, tray_store
 from scanix500.server.buttons import ButtonCollector
 from scanix500.server.config import ServerConfig, load_config
 from scanix500.server.runtime import ButtonWatcher, ServerScanTrigger, start_remote_server
@@ -81,15 +81,22 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
         fake_store_dir = tempfile.TemporaryDirectory()
         button_store = fake_button_scan_store(fake_store_dir.name)
     else:
-        button_store = ButtonScanStore(cfg.button_scans_path)
-        button_store.start()
         try:
-            collector = ButtonCollector(ScanCollection(cfg.collection_path), button_store, trigger, cfg, events=events)
+            button_store = tray_store(cfg.tray_path) if cfg.tray else ButtonScanStore(cfg.button_scans_path)
+            button_store.start()
+        except OSError as e:
+            if not cfg.tray:
+                raise
+            logging.error("Dossiary's tray can't be used, so the scanner's buttons don't scan: %s", e)
+        try:
+            if button_store is not None:
+                collector = ButtonCollector(ScanCollection(cfg.collection_path), button_store, trigger, cfg, events=events,
+                                            recognize=cfg.tray, source="8800f" if cfg.tray else "")
         except Exception:  # noqa: BLE001 - the iX500 and Dossiary must keep working
             logging.exception("The button collection could not be opened (%s); running without the 8800F's buttons",
                               cfg.collection_path)
     httpd = start_remote_server(cfg, backend, pairing, remote, server_context(cfg.cert_path, cfg.key_path),
-                                button_scans=button_store, button_events=events)
+                                button_scans=NoButtonScans() if cfg.tray and not fake else button_store, button_events=events)
     idle = None
     if not fake:
         ButtonWatcher(buttons, trigger).start()
@@ -97,7 +104,9 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
             collector.start()
         # What dossiary-update reads before replacing this package (and, afterwards, its health check).
         idle = IdleWriter(cfg.idle_path, __version__, lambda: trigger.scanning,
-                          lambda: collector is not None and collector.collecting)
+                          lambda: (collector is not None and collector.collecting)
+                          # An update would start a long recognition over; without the tray the helper does the text.
+                          or (cfg.tray and button_store is not None and button_store.busy))
         idle.start()
     logging.info("scanix500-server %s listening on port %d as %s (%s)", __version__, cfg.port, cfg.name,
                  display_fingerprint(fingerprint))
@@ -112,6 +121,7 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
         idle.stop()
     if collector is not None:
         collector.stop()
+    if button_store is not None and not fake:
         button_store.stop()
     return 0
 
@@ -201,10 +211,11 @@ def _collection_state(cfg: ServerConfig) -> tuple[int, float | None]:
 
 
 def _waiting_scans(cfg: ServerConfig) -> list[dict]:
-    """The waiting list by plain reads, oldest first."""
+    """The waiting list (or the tray) by plain reads, oldest first."""
+    folder = cfg.tray_path if cfg.tray else cfg.button_scans_path
     rows = []
     try:
-        with os.scandir(cfg.button_scans_path) as entries:
+        with os.scandir(folder) as entries:
             names = [e.name for e in entries]
     except FileNotFoundError:
         return []
@@ -213,9 +224,10 @@ def _waiting_scans(cfg: ServerConfig) -> list[dict]:
         if not name.endswith(".json") or not ID_RE.match(stem) or f"{stem}.pdf" not in names:
             continue
         try:
-            with open(cfg.button_scans_path / name) as f:
+            with open(folder / name) as f:
                 meta = json.load(f)
-            rows.append({"name": str(meta["name"]), "pages": int(meta["pages"]), "created": str(meta["created"])})
+            rows.append({"name": str(meta["name"]), "pages": int(meta["pages"]), "created": str(meta["created"]),
+                         "ocr": str(meta.get("ocr", ""))})
         except PermissionError:
             raise
         except (OSError, ValueError, KeyError, TypeError):
@@ -232,7 +244,13 @@ def _button_status_lines(cfg: ServerConfig) -> list[str]:
                        count=pages, minutes=(left + 59) // 60)]
         else:
             lines = [t("Button scans: nothing collected")]
-        lines.append(t("Waiting for pickup: {count}", count=len(_waiting_scans(cfg))))
+        waiting = _waiting_scans(cfg)
+        if cfg.tray:
+            busy = sum(1 for row in waiting if row["ocr"] in ("pending", "running"))
+            lines.append(t("Scans go to: “New scans” in Dossiary ({count} waiting, {busy} still being recognized)",
+                           count=len(waiting), busy=busy))
+        else:
+            lines.append(t("Waiting for pickup: {count}", count=len(waiting)))
         if cfg.button_feedback_command:
             lines.append(t("Button feedback command: {command}", command=cfg.button_feedback_command))
         return lines

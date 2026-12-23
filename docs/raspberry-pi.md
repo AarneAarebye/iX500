@@ -119,6 +119,7 @@ after a change):
 | --- | --- | --- |
 | `collect_timeout_minutes` | `10` | a whole number, 1 or more |
 | `button_custom_mode` | `gray` | `gray`, `color`, `bw` |
+| `scans_to` | `helper` | `helper`: wait for a Scan Helper; `tray`: Dossiary's tray of new scans, only on a hub that also runs Dossiary Sync 0.46.0 or later |
 | `button_custom_resolution` | `300` | `150`, `300`, `600` (1200 dpi is over the 100-megapixel limit for an A4 page) |
 
 COLOR and BLACK & WHITE always scan at 300 dpi. `scanix500-server status` shows

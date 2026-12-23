@@ -393,7 +393,7 @@ def make_handler_class(
                 if remote is not None:
                     health.update(service="scanix500-server", remote=True, fingerprint=remote.fingerprint,
                                   name=remote.name)
-                    if button_scans is not None:
+                    if button_scans is not None and getattr(button_scans, "announced", True):
                         health["buttonScans"] = True
                         if button_events is not None and token_ok:
                             health["buttonEvent"] = button_events.snapshot()

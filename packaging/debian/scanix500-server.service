@@ -16,6 +16,8 @@ Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes
 ProtectSystem=strict
+# The tray of new scans, shared with dossiary-sync (group dossiary-scans; "-": it may be missing).
+ReadWritePaths=-/var/lib/dossiary-scans
 ProtectHome=yes
 PrivateTmp=yes
 
