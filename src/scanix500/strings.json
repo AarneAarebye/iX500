@@ -487,12 +487,12 @@
     "zh-Hant": "等待取走：{count}",
     "hy": "Սպասում է վերցնելուն՝ {count}"
   },
-  "Scans go to: “New scans” in Dossiary ({count} waiting, {busy} still being recognized)": {
-    "de": "Scans gehen an: „Neue Scans“ in Dossiary ({count} warten, bei {busy} wird der Text noch erkannt)",
-    "es": "Los escaneos van a: «Nuevos escaneos» en Dossiary ({count} en espera, {busy} aún en reconocimiento)",
-    "fr": "Les scans vont dans : « Nouvelles numérisations » dans Dossiary ({count} en attente, {busy} en cours de reconnaissance)",
-    "zh-Hans": "扫描件发送到：Dossiary 的“新扫描件”（{count} 份等待中，{busy} 份仍在识别文字）",
-    "zh-Hant": "掃描檔傳送到：Dossiary 的「新掃描件」（{count} 份等候中，{busy} 份仍在辨識文字）",
+  "Scans go to “New scans” in Dossiary ({count} waiting; {busy} still being recognized)": {
+    "de": "Scans gehen an „Neue Scans“ in Dossiary ({count} warten; bei {busy} wird der Text noch erkannt)",
+    "es": "Los escaneos van a «Nuevos escaneos» en Dossiary ({count} en espera; {busy} aún en reconocimiento)",
+    "fr": "Les scans vont dans « Nouvelles numérisations » dans Dossiary ({count} en attente ; {busy} en cours de reconnaissance)",
+    "zh-Hans": "扫描件发送到 Dossiary 的“新扫描件”（{count} 份等待中；{busy} 份仍在识别文字）",
+    "zh-Hant": "掃描檔傳送到 Dossiary 的「新掃描件」（{count} 份等候中；{busy} 份仍在辨識文字）",
     "hy": "Սկաններն ուղարկվում են՝ Dossiary-ի «Նոր սկաններ» ({count} սպասում է, {busy}-ի տեքստը դեռ ճանաչվում է)"
   },
   "Button feedback command: {command}": {

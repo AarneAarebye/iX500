@@ -256,7 +256,7 @@ def test_status_shows_the_tray(state, capsys, monkeypatch):
         store.add(_pdf(state / name), name, 1, skip_ocr=False, languages=[])
     store.run_next()
     main(["status"]); out = capsys.readouterr().out
-    assert "Scans go to: “New scans” in Dossiary (2 waiting, 1 still being recognized)" in out
+    assert "Scans go to “New scans” in Dossiary (2 waiting; 1 still being recognized)" in out
     assert "Waiting for pickup" not in out
 
 

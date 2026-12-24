@@ -247,7 +247,7 @@ def _button_status_lines(cfg: ServerConfig) -> list[str]:
         waiting = _waiting_scans(cfg)
         if cfg.tray:
             busy = sum(1 for row in waiting if row["ocr"] in ("pending", "running"))
-            lines.append(t("Scans go to: “New scans” in Dossiary ({count} waiting, {busy} still being recognized)",
+            lines.append(t("Scans go to “New scans” in Dossiary ({count} waiting; {busy} still being recognized)",
                            count=len(waiting), busy=busy))
         else:
             lines.append(t("Waiting for pickup: {count}", count=len(waiting)))
