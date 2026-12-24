@@ -613,7 +613,8 @@ def ocr_server(unused_tcp_port, tmp_path):
     server.server_close()
 
 
-def test_ocr_scan_answers_with_jobs_and_skips_ocr(ocr_server):
+def test_ocr_scan_answers_with_jobs_and_skips_ocr(ocr_server, monkeypatch):
+    monkeypatch.setattr("scanix500.menubar.bridge.installed_ocr_languages", lambda: ["deu", "eng", "fra"])
     base, trigger, queue, pdf = ocr_server
     status, body, _ = _request(base, "POST", "/scan", {"scanner": "sane:ix500", "ocr": True, "ocrLanguages": ["fra"]})
     assert status == 200 and trigger.called_with.skip_ocr is True
