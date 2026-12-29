@@ -218,6 +218,9 @@ is not opened), so an unplugged scanner disappears from the picker. On the Pi, S
   Helper (0.8.0 and later) makes it searchable with Vision on the Mac when it picks it
   up. ocrmypdf on a Pi 4 took minutes for a multi-page scan, and the Mac waited for
   it. Older helpers wait up to 30 minutes for a `skipped` scan: update the helper first.
+- **Plain pages mean plain pages (0.14.0):** a scan requested with `ocr: false` comes back without text recognition.
+  Before, the server ran ocrmypdf page by page before it answered, so the scanner stood still, although Scan Helper
+  (0.11.0 and later) and Dossiary for Mac add the text themselves.
 - **The tray of new scans (0.14.0):** on a hub that also runs Dossiary Sync (0.46.0 or later), `scans_to = tray` in
   `server.conf` sends finished button scans to `/var/lib/dossiary-scans` instead of the waiting list. Their text is
   recognized there (German and English, one scan at a time, low priority), and the hub's admin files them in Dossiary.

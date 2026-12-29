@@ -222,7 +222,12 @@ class RealBackend:
     def scan(self, scanner: dict, settings: dict) -> tuple[int, dict]:
         # ScanBusyError propagates to the handler (409).
         scanner_id = scanner.get("id", IX500_ID)
-        result = self._trigger.trigger(profile_for(settings, self._get_destination(), scanner_id))
+        profile = profile_for(settings, self._get_destination(), scanner_id)
+        if not self._keep_outputs:
+            # scanix500-server: `ocr: false` means the plain pages (the client adds the text). Without this the scan
+            # ran ocrmypdf page by page before it answered, and the scanner stood still for minutes.
+            profile.skip_ocr = True
+        result = self._trigger.trigger(profile)
         status, body = response_from_result(result, scanner_id)
         if status == 200 and settings.get("ocr"):
             by_name = {Path(p).name: p for p in result.output_paths}

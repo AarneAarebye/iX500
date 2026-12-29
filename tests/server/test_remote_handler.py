@@ -115,3 +115,22 @@ def test_real_backend_without_keeping_outputs_deletes_the_scan(tmp_path):
     status, body = backend.scan({}, settings)
     assert status == 200 and body["files"]
     assert not pdf.exists()
+
+
+@pytest.mark.parametrize("ocr", [None, False, True])
+def test_the_server_never_recognizes_text_while_the_scanner_waits(tmp_path, ocr):
+    """`ocr: false` means the plain pages: Scan Helper 0.11.0 and Dossiary add the text themselves. Until 0.14.0 it
+    made the scan itself run ocrmypdf page by page, with the scanner blocked and nobody using the result."""
+    profiles = []
+
+    class Trigger:
+        def trigger(self, profile):
+            profiles.append(profile)
+            return ScanResult(ok=True, partial=False, message="", output_paths=[])
+
+    backend = RealBackend(lambda: str(tmp_path), Trigger(), ocr_jobs=False, keep_outputs=False)
+    settings = {"extras": {}, "duplex": True, "colorMode": "color", "resolution": 300, "ocrLanguages": ["deu"]}
+    if ocr is not None:
+        settings["ocr"] = ocr
+    backend.scan({}, settings)
+    assert [p.skip_ocr for p in profiles] == [True]
