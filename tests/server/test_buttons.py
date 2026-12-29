@@ -264,7 +264,7 @@ def test_stop_waits_for_the_poller_which_then_parks_instead_of_ending(tmp_path):
 
 class _NoLock:
     busy = False
-    def exclusive(self):
+    def exclusive(self, wait=0):
         from scanix500.menubar.bridge import ScanBusyError
         raise ScanBusyError()
 
@@ -480,4 +480,21 @@ def test_the_tray_needs_500_mb(tmp_path):
     assert r.profiles == []
     r.free = 500 * 1024 * 1024
     r.tick()
+    assert len(r.profiles) == 1
+
+
+def test_a_short_read_of_the_ix500_does_not_swallow_a_press(tmp_path):
+    import threading
+    r = Rig(tmp_path, [C])
+    taken, release = threading.Event(), threading.Event()
+    def other():
+        with r.trigger.exclusive():
+            taken.set()
+            release.wait(5)
+    t = threading.Thread(target=other)
+    t.start()
+    taken.wait(5)
+    threading.Timer(0.1, release.set).start()
+    r.tick()
+    t.join()
     assert len(r.profiles) == 1

@@ -24,7 +24,7 @@ from scanix500.scanners import CANOSCAN_8800F_ID, get_scanner, usb_ids
 from scanix500.server.button_events import ButtonEvents
 from scanix500.server.button_scans import ButtonScanStore
 from scanix500.server.config import ServerConfig
-from scanix500.server.runtime import ServerScanTrigger
+from scanix500.server.runtime import READ_WAIT_SECONDS, ServerScanTrigger
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ RESOLVE_RETRY_TICKS = 4  # ~6 s: a scanner still initialising must not swallow p
 RESOLVE_FAIL_LOG_EVERY = 20  # after the first failure of an episode, log every 20th failed retry
 SETTLE_TICKS = 3  # after a (re)plug: the Pi can freeze if SANE touches a scanner just plugged in
 JOIN_SECONDS = 10
-_DEFAULT_LANGUAGES = ["deu", "eng"]
+DEFAULT_LANGUAGES = ["deu", "eng"]
 
 
 def _read_fresh(device: str) -> dict | str | None:
@@ -52,11 +52,11 @@ def _resolve_fresh(scanner_id: str) -> str | None:
         sane_exit()
 
 
-def _free_bytes(path: Path) -> int:
+def free_bytes(path: Path) -> int:
     return shutil.disk_usage(path).free
 
 
-def _page_count(path: Path) -> int:
+def page_count(path: Path) -> int:
     """Pages of a valid PDF, else 0."""
     try:
         with open(path, "rb") as f:
@@ -75,7 +75,7 @@ class ButtonCollector:
     def __init__(self, collection: ScanCollection, store: ButtonScanStore, trigger: ServerScanTrigger,
                  cfg: ServerConfig, *, read: Callable[[str], dict | str | None] = _read_fresh,
                  resolve: Callable[[str], str | None] = _resolve_fresh,
-                 usb: Callable[[], set] = usb_ids, free_bytes: Callable[[Path], int] = _free_bytes,
+                 usb: Callable[[], set] = usb_ids, free_bytes: Callable[[Path], int] = free_bytes,
                  clock: Callable[[], float] = time.time, interval: float = 1.5,
                  events: ButtonEvents | None = None, recognize: bool = False, source: str = ""):
         self._collection, self._store, self._trigger, self._cfg = collection, store, trigger, cfg
@@ -140,7 +140,7 @@ class ButtonCollector:
             self._settle_left -= 1
             return None
         try:
-            with self._trigger.exclusive():
+            with self._trigger.exclusive(wait=READ_WAIT_SECONDS):
                 if self._device is None:
                     if self._resolve_wait > 0:
                         self._resolve_wait -= 1
@@ -202,10 +202,10 @@ class ButtonCollector:
         produced |= {p for p in folder.glob("*.pdf") if p.is_file()}
         # No OCR on the Pi (0.13.0): the Mac's Scan Helper makes the PDF searchable with Vision when it picks it up, so a
         # finished scan is ready at once instead of after minutes of ocrmypdf on the Pi.
-        settings = CollectionSettings(skip_ocr=True, ocr_languages=list(_DEFAULT_LANGUAGES), scanner=CANOSCAN_8800F_ID)
+        settings = CollectionSettings(skip_ocr=True, ocr_languages=list(DEFAULT_LANGUAGES), scanner=CANOSCAN_8800F_ID)
         for path in sorted(produced):
             added = False
-            if _page_count(path) == 1:
+            if page_count(path) == 1:
                 try:
                     with self._lock:
                         self._collection.add_page(path, settings)
@@ -274,14 +274,14 @@ class ButtonCollector:
         if not self._finished.is_dir():
             return
         for path in sorted(self._finished.glob("*.pdf")):
-            pages = _page_count(path)
+            pages = page_count(path)
             if pages == 0:
                 self._keep(path)
                 continue
             try:
                 with self._lock:
                     self._store.add(path, path.name, pages, skip_ocr=skip_ocr and not self._recognize,
-                                    languages=list(languages or _DEFAULT_LANGUAGES), source=self._source)
+                                    languages=list(languages or DEFAULT_LANGUAGES), source=self._source)
                 self._failing = False
             except Exception as e:  # noqa: BLE001
                 self._fail("Could not add a finished scan to the waiting list", e)

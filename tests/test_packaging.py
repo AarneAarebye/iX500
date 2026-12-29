@@ -60,7 +60,7 @@ def test_build_script_installs_beep_and_sounds():
     text = (DEB / "build-deb.sh").read_text()
     assert "usr/bin/scanix500-beep" in text
     assert "usr/share/scanix500/sounds" in text
-    assert "press.wav" in text and "finish.wav" in text
+    assert "press.wav" in text and "finish.wav" in text and "failed.wav" in text
 
 
 def test_postinst_adds_service_user_to_audio():
@@ -77,12 +77,12 @@ def test_server_conf_documents_feedback_command():
 
 
 def test_wav_files_are_valid_and_differ():
-    for name in ("press.wav", "finish.wav"):
+    for name in ("press.wav", "finish.wav", "failed.wav"):
         with wave.open(str(SOUNDS / name)) as w:
             assert w.getnchannels() == 1 and w.getsampwidth() == 2
             assert w.getframerate() in (22050, 44100)
             assert 0.05 <= w.getnframes() / w.getframerate() <= 1.0
-    assert (SOUNDS / "press.wav").read_bytes() != (SOUNDS / "finish.wav").read_bytes()
+    assert len({(SOUNDS / n).read_bytes() for n in ("press.wav", "finish.wav", "failed.wav")}) == 3
 
 
 def _run_beep(tmp_path, *args, aplay_body='[ "$1" = -l ] && exit 0; printf "%s\\n" "$*" >> "$LOG"', with_aplay=True):
@@ -111,6 +111,12 @@ def test_beep_plays_press_for_buttons(tmp_path):
 def test_beep_plays_finish(tmp_path):
     _, calls = _run_beep(tmp_path, "finish")
     assert calls == [f"-q {SOUNDS}/finish.wav"]
+
+
+def test_beep_for_the_ix500s_button(tmp_path):
+    _run_beep(tmp_path, "scan")
+    _, calls = _run_beep(tmp_path, "failed")
+    assert calls == [f"-q {SOUNDS}/press.wav", f"-q {SOUNDS}/failed.wav"]
 
 
 def test_beep_passes_device(tmp_path):

@@ -139,3 +139,19 @@ def test_trigger_says_scanning_only_while_a_scan_runs():
     assert trigger.scanning
     release.set(); t.join()
     assert not trigger.scanning
+
+
+def test_a_client_scan_waits_for_a_long_scanner_lookup(monkeypatch):
+    # After the iX500 is switched on, finding it takes about 6 seconds. Opening it and scanning from Dossiary at once
+    # must not fail with "busy".
+    monkeypatch.setattr("scanix500.server.runtime.BUSY_WAIT_SECONDS", 0.05)
+    trigger = ServerScanTrigger(run=lambda p: ScanResult(True, False, "done", []))
+    taken, release = threading.Event(), threading.Event()
+    def lookup():
+        with trigger.exclusive():
+            taken.set(); release.wait(5)
+    t = threading.Thread(target=lookup); t.start()
+    taken.wait(5)
+    threading.Timer(0.3, release.set).start()
+    assert trigger.trigger(PROFILE).ok
+    t.join()

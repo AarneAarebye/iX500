@@ -21,6 +21,8 @@ from scanix500.server.config import ServerConfig
 logger = logging.getLogger(__name__)
 
 BUSY_WAIT_SECONDS = 2.0
+LOOKUP_WAIT_SECONDS = 10.0  # finding a scanner that was just switched on takes about 6 s (measured on the hub)
+READ_WAIT_SECONDS = 0.5  # the two button pollers take turns; a read takes less than 0.1 s
 
 
 class ServerScanTrigger:
@@ -42,9 +44,9 @@ class ServerScanTrigger:
         return self._lock.locked()
 
     @contextmanager
-    def exclusive(self):
-        """Hold the one-scan-at-a-time lock (ScanBusyError when a scan runs)."""
-        if not self._lock.acquire(blocking=False):
+    def exclusive(self, wait: float = 0):
+        """Hold the one-scan-at-a-time lock (ScanBusyError when it isn't free within `wait` seconds)."""
+        if not self._lock.acquire(timeout=wait):
             raise ScanBusyError()
         try:
             yield
@@ -52,10 +54,11 @@ class ServerScanTrigger:
             self._lock.release()
 
     def trigger(self, profile: Profile) -> ScanResult:
-        # A short wait: the button poller holds the lock for a moment while it
-        # reads the 8800F, and a client's request should not fail over that.
+        # The button pollers hold the lock for a moment while they read a scanner, and for some seconds while they
+        # look for one just switched on. A client's request should not fail over that, only over a real scan.
         if not self._lock.acquire(timeout=BUSY_WAIT_SECONDS):
-            raise ScanBusyError()
+            if self._scanning or not self._lock.acquire(timeout=LOOKUP_WAIT_SECONDS):
+                raise ScanBusyError()
         self._scanning = True
         try:
             try:

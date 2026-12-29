@@ -225,7 +225,9 @@ is not opened), so an unplugged scanner disappears from the picker. On the Pi, S
   `server.conf` sends finished button scans to `/var/lib/dossiary-scans` instead of the waiting list. Their text is
   recognized there (German and English, one scan at a time, low priority), and the hub's admin files them in Dossiary.
   They never expire. Scan Helpers then find an empty list. A page is refused when less than 500 MB is free.
-  Not done yet: scanning with the iX500's own button.
+  The iX500's own button scans too: everything in the feeder, color, 300 dpi, both sides, blank pages left out, as one
+  PDF. While a computer waits to pair, a press pairs it instead. The button is ready about 10 seconds after the iX500
+  is switched on. After a paper jam, the pages scanned so far are in the tray, marked incomplete.
 - Its pages are not trimmed, snapped to a paper size or checked for blankness:
   the lid is white and a scan is one page. A smaller sheet leaves white margin.
 - **Photos:** a scan can come back as a JPEG or PNG instead of a PDF (`--format jpeg|png`
@@ -266,14 +268,16 @@ button_feedback_command = /usr/bin/scanix500-beep
 ```
 
 The server runs it with the button name as its last argument (`color`, `bw`,
-`custom` or `finish`), as user `scanix500`, and stops it after 5 seconds. A
+`custom` or `finish`; with the tray also `scan` for the iX500's button and
+`failed` when its scan didn't work), as user `scanix500`, and stops it after 5 seconds. A
 failing or slow command never delays a scan. `scanix500-server status` shows
 the configured command.
 
 ### Sound from the Pi
 
 The package ships `scanix500-beep`, which plays a short sound when a button is
-pressed (one beep for `color`, `bw` and `custom`, a double beep for `finish`).
+pressed (one beep for `color`, `bw` and `custom`, a double beep for `finish`, three low
+ones for `failed`).
 
 What you need: the Pi 4's 3.5 mm jack with a powered (active) speaker or
 headphones, or a USB speaker or USB sound card. HDMI audio works too, with

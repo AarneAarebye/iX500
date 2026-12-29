@@ -128,6 +128,11 @@ lists them; to drop an open collection, stop the service first
 (`sudo systemctl stop scanix500-server`), then
 `sudo scanix500-server button-scans discard-open`.
 
+With `scans_to = tray`, a press of the iX500's button scans everything in its
+feeder into the tray: color, 300 dpi, both sides, blank pages left out, one PDF.
+While a computer waits to pair, a press pairs it instead. A scan that can't be
+added to the tray is kept in `/var/lib/scanix500/ix500-tmp/kept/`.
+
 Plug scanners in while the Pi is switched off: hot-plugging one has frozen the
 Pi until its power was cut. This holds for the CanoScan 8800F's USB cable too:
 do not plug it in or pull it out while the Pi runs (it froze the Pi once, on
@@ -151,14 +156,16 @@ button_feedback_command = /usr/bin/scanix500-beep
 ```
 
 The server runs it with the button name as its last argument (`color`, `bw`,
-`custom` or `finish`), as user `scanix500`, and stops it after 5 seconds. A
+`custom` or `finish`; with the tray also `scan` for the iX500's button and
+`failed` when its scan didn't work), as user `scanix500`, and stops it after 5 seconds. A
 failing or slow command never delays a scan. `scanix500-server status` shows
 the configured command.
 
 ## Sound from the Pi
 
 The package ships `scanix500-beep`, which plays a short sound when a button is
-pressed (one beep for `color`, `bw` and `custom`, a double beep for `finish`).
+pressed (one beep for `color`, `bw` and `custom`, a double beep for `finish`, three low
+ones for `failed`).
 
 What you need: the Pi 4's 3.5 mm jack with a powered (active) speaker or
 headphones, or a USB speaker or USB sound card. HDMI audio works too, with

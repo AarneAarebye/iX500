@@ -38,6 +38,7 @@ from scanix500.server.button_events import ButtonEvents
 from scanix500.server.button_scans import ID_RE, ButtonScanStore, NoButtonScans, tray_store
 from scanix500.server.buttons import ButtonCollector
 from scanix500.server.config import ServerConfig, load_config
+from scanix500.server.ix500_button import IX500Button
 from scanix500.server.runtime import ButtonWatcher, ServerScanTrigger, start_remote_server
 from scanix500.server.tls import certificate_sha256, display_fingerprint, generate_certificate, server_context
 
@@ -97,9 +98,13 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
                               cfg.collection_path)
     httpd = start_remote_server(cfg, backend, pairing, remote, server_context(cfg.cert_path, cfg.key_path),
                                 button_scans=NoButtonScans() if cfg.tray and not fake else button_store, button_events=events)
-    idle = None
+    idle = ix500 = None
     if not fake:
-        ButtonWatcher(buttons, trigger).start()
+        if cfg.tray and button_store is not None:
+            ix500 = IX500Button(buttons, trigger, button_store, cfg, events=events)
+            ix500.start()
+        else:
+            ButtonWatcher(buttons, trigger).start()  # the button only pairs computers
         if collector is not None:
             collector.start()
         # What dossiary-update reads before replacing this package (and, afterwards, its health check).
@@ -119,6 +124,8 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
     httpd.shutdown()
     if idle is not None:
         idle.stop()
+    if ix500 is not None:
+        ix500.stop()
     if collector is not None:
         collector.stop()
     if button_store is not None and not fake:

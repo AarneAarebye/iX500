@@ -267,10 +267,13 @@ def test_run_with_the_tray(state, monkeypatch, folder):
     from scanix500.server.button_scans import NoButtonScans
     _tray(state, monkeypatch, make=folder)
     main(["init"])
-    seen, collectors = {}, []
+    seen, collectors, watching = {}, [], []
     monkeypatch.setattr("scanix500.server.cli.OcrJobQueue.start", lambda self: None)
     monkeypatch.setattr("scanix500.server.cli.ButtonScanStore.start", lambda self: None)
-    monkeypatch.setattr("scanix500.server.cli.ButtonWatcher.start", lambda self: None)
+    # The iX500's button scans into the tray; without the folder it still pairs computers.
+    monkeypatch.setattr("scanix500.server.cli.ButtonWatcher.start", lambda self: watching.append("pairing only"))
+    monkeypatch.setattr("scanix500.server.cli.IX500Button.start", lambda self: watching.append("scans"))
+    monkeypatch.setattr("scanix500.server.cli.IX500Button.stop", lambda self: watching.append("stopped"))
     monkeypatch.setattr("scanix500.server.cli.ButtonCollector.start", lambda self: collectors.append(self))
     monkeypatch.setattr("scanix500.server.cli.start_remote_server",
                         lambda *a, **k: seen.update(k) or type("H", (), {"shutdown": lambda s: None})())
@@ -278,5 +281,6 @@ def test_run_with_the_tray(state, monkeypatch, folder):
     assert main(["run"]) == 0
     assert isinstance(seen["button_scans"], NoButtonScans)
     assert len(collectors) == (1 if folder else 0)
+    assert watching == (["scans", "stopped"] if folder else ["pairing only"])
     if folder:
         assert collectors[0]._recognize and collectors[0]._source == "8800f"
