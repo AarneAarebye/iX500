@@ -40,6 +40,7 @@ from scanix500.server.buttons import ButtonCollector
 from scanix500.server.config import ServerConfig, load_config
 from scanix500.server.ix500_button import IX500Button
 from scanix500.server.runtime import ButtonWatcher, ServerScanTrigger, start_remote_server
+from scanix500.server.sane_keep import keep_backends_loaded
 from scanix500.server.tls import certificate_sha256, display_fingerprint, generate_certificate, server_context
 
 
@@ -68,6 +69,7 @@ def cmd_run(cfg: ServerConfig, fake: bool) -> int:
         pairing = FakePairing()
         backend = FakeBackend()
     else:
+        keep_backends_loaded()  # before anything opens SANE
         pairing = _store(cfg)
         queue = OcrJobQueue(cfg.ocr_jobs_path)
         queue.start()

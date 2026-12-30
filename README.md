@@ -228,6 +228,8 @@ is not opened), so an unplugged scanner disappears from the picker. On the Pi, S
   The iX500's own button scans too: everything in the feeder, color, 300 dpi, both sides, blank pages left out, as one
   PDF. While a computer waits to pair, a press pairs it instead. The button is ready about 10 seconds after the iX500
   is switched on. After a paper jam, the pages scanned so far are in the tray, marked incomplete.
+- **No more files piling up (0.14.1):** with the iX500 switched on, every button check left two files open. After about
+  twenty minutes the server stopped answering and kept one processor core busy. The ScanSnap drivers now stay loaded.
 - Its pages are not trimmed, snapped to a paper size or checked for blankness:
   the lid is white and a scan is one page. A smaller sheet leaves white margin.
 - **Photos:** a scan can come back as a JPEG or PNG instead of a PDF (`--format jpeg|png`
