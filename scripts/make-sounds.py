@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates packaging/debian/sounds/press.wav and finish.wav (stdlib only)."""
+"""Generates packaging/debian/sounds/press.wav, finish.wav and ready.wav (stdlib only)."""
 import math
 import struct
 import wave
@@ -37,6 +37,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     write(out / "press.wav", silence(0.150) + tone(880, 0.120))
     write(out / "finish.wav", silence(0.150) + tone(660, 0.120) + silence(0.040) + tone(990, 0.120))
+    write(out / "ready.wav", silence(0.150) + tone(1320, 0.070) + silence(0.070) + tone(1320, 0.070))
 
 
 if __name__ == "__main__":

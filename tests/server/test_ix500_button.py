@@ -106,7 +106,7 @@ def test_a_press_scans_the_feeder_into_the_tray(tmp_path):
     assert (entry["name"], entry["pages"], entry["ocr"]) == ("Scan 2026-12-27 18.42.pdf", 2, "pending")
     meta = json.loads((r.cfg.tray_path / f"{entry['id']}.json").read_text())
     assert meta["source"] == "ix500" and meta["incomplete"] is False and meta["languages"] == ["deu", "eng"]
-    assert r.heard == ["scan"]
+    assert r.heard == ["ready", "scan", "done"]
     assert r.scratch() == [] and r.kept() == []
 
 
@@ -132,19 +132,19 @@ def test_a_paper_jam_keeps_the_pages_as_incomplete(tmp_path):
     r.tick()
     (entry,) = r.store.list()
     assert json.loads((r.cfg.tray_path / f"{entry['id']}.json").read_text())["incomplete"] is True
-    assert r.heard == ["scan", "failed"]
+    assert r.heard == ["ready", "scan", "failed"]
 
 
 def test_no_paper_leaves_nothing_and_says_so(tmp_path):
     r = Rig(tmp_path, [True], pages=0)
     r.tick()
-    assert r.store.list() == [] and r.heard == ["scan", "failed"] and r.scratch() == []
+    assert r.store.list() == [] and r.heard == ["ready", "scan", "failed"] and r.scratch() == []
 
 
 def test_below_500_mb_nothing_is_scanned(tmp_path):
     r = Rig(tmp_path, [True, False, True], free=499 * MB)
     r.tick()
-    assert r.profiles == [] and r.heard == ["failed"]
+    assert r.profiles == [] and r.heard == ["ready", "failed"]
     r.free = 500 * MB
     r.tick(2)
     assert len(r.profiles) == 1
@@ -154,7 +154,7 @@ def test_a_pdf_the_tray_refuses_is_kept(tmp_path, monkeypatch):
     r = Rig(tmp_path, [True])
     monkeypatch.setattr(r.store, "add", lambda *a, **k: (_ for _ in ()).throw(OSError("full")))
     r.tick()
-    assert len(r.kept()) == 1 and r.scratch() == [] and r.heard == ["scan", "failed"]
+    assert len(r.kept()) == 1 and r.scratch() == [] and r.heard == ["ready", "scan", "failed"]
 
 
 def test_a_start_keeps_what_a_power_cut_left(tmp_path):
@@ -207,6 +207,34 @@ def test_a_failing_read_looks_the_scanner_up_again(tmp_path):
     assert r.calls == ["resolve", "read", "reset"]
     r.tick()
     assert r.calls[3:] == ["resolve", "read", "reset"]
+
+
+def test_ready_sounds_once_the_button_can_be_read_and_again_after_the_next_switch_on(tmp_path):
+    r = Rig(tmp_path, usb=set())
+    r.tick()
+    r.usb = USB
+    r.tick(SETTLE_TICKS)
+    assert r.heard == []  # just switched on, not readable yet
+    r.tick(3)
+    assert r.heard == ["ready"]
+    r.usb = set()
+    r.tick()
+    r.usb = USB
+    r.tick(SETTLE_TICKS + 2)
+    assert r.heard == ["ready", "ready"]
+
+
+def test_ready_waits_for_a_read_that_works_and_is_not_repeated(tmp_path):
+    r = Rig(tmp_path, reads=[OSError("gone"), False, OSError("gone"), False])
+    with pytest.raises(OSError):
+        r.tick()
+    assert r.heard == []
+    r.tick()
+    assert r.heard == ["ready"]
+    with pytest.raises(OSError):
+        r.tick()
+    r.tick()
+    assert r.heard == ["ready"]
 
 
 def test_start_and_stop(tmp_path):

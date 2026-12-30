@@ -45,6 +45,7 @@ class IX500Button:
         self._tmp = cfg.state_dir / "ix500-tmp"
         self._kept = self._tmp / "kept"
         self._present = False
+        self._ready = False  # announced once for each switch-on
         self._held = False  # a press counts once, however long the button is down
         self._device: str | None = None
         self._settle_left = 0
@@ -59,6 +60,9 @@ class IX500Button:
         down = self._read()
         if down is None:
             return
+        if not self._ready:
+            self._ready = True
+            self._announce("ready")
         new_press = down and not self._held
         self._held = down
         if not new_press:
@@ -73,7 +77,7 @@ class IX500Button:
         if self._usb_id not in self._usb():
             if self._present:
                 logger.info("iX500 disappeared from USB")
-            self._present = self._held = False
+            self._present = self._held = self._ready = False
             self._device = None
             self._resolve_wait = self._resolve_failures = 0
             self._settle_left = SETTLE_TICKS
@@ -138,8 +142,7 @@ class IX500Button:
             logger.exception("iX500 button scan failed")
         finally:
             self._cleanup(folder)
-        if not ok:
-            self._announce("failed")
+        self._announce("done" if ok else "failed")
 
     def _scan_into(self, folder: Path) -> bool:
         """True when a complete scan is in the tray."""

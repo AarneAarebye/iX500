@@ -1,5 +1,5 @@
 #!/bin/sh
-# scanix500-beep [-D <alsa device>] <color|bw|custom|finish|scan|failed>
+# scanix500-beep [-D <alsa device>] <color|bw|custom|finish|scan|failed|ready|done>
 # Plays a short sound through ALSA. Feedback must never fail loudly: always exit 0.
 SOUNDS=${SCANIX500_SOUNDS:-/usr/share/scanix500/sounds}
 dev=${SCANIX500_BEEP_DEVICE:-}
@@ -16,7 +16,8 @@ if [ -z "$dev" ] && aplay -l 2>/dev/null | grep -q 'Headphones'; then
 fi
 
 case "$button" in
-    finish) file=$SOUNDS/finish.wav ;;
+    finish|done) file=$SOUNDS/finish.wav ;;
+    ready) file=$SOUNDS/ready.wav ;;
     failed) file=$SOUNDS/failed.wav ;;
     *) file=$SOUNDS/press.wav ;;
 esac

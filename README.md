@@ -271,14 +271,16 @@ button_feedback_command = /usr/bin/scanix500-beep
 
 The server runs it with the button name as its last argument (`color`, `bw`,
 `custom` or `finish`; with the tray also `scan` for the iX500's button and
-`failed` when its scan didn't work), as user `scanix500`, and stops it after 5 seconds. A
+`failed` when its scan didn't work, and since 0.15.0 `ready` once its button can be read and `done` when the whole
+scan is in the tray), as user `scanix500`, and stops it after 5 seconds. A
 failing or slow command never delays a scan. `scanix500-server status` shows
 the configured command.
 
 ### Sound from the Pi
 
 The package ships `scanix500-beep`, which plays a short sound when a button is
-pressed (one beep for `color`, `bw` and `custom`, a double beep for `finish`, three low
+pressed (one beep for `color`, `bw`, `custom` and `scan`, two short high ones for `ready`, a double beep for `finish`
+and `done`, three low
 ones for `failed`).
 
 What you need: the Pi 4's 3.5 mm jack with a powered (active) speaker or
