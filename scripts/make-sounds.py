@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Generates packaging/debian/sounds/press.wav, finish.wav and ready.wav (stdlib only)."""
+"""Generates packaging/debian/sounds/press.wav, finish.wav, ready.wav and failed.wav (stdlib only).
+
+No tone below 880 Hz: a Mac mini's built-in speaker, for one, plays nothing at 660 Hz and below."""
 import math
 import struct
 import wave
@@ -36,8 +38,9 @@ def main() -> None:
     out = Path(__file__).resolve().parent.parent / "packaging" / "debian" / "sounds"
     out.mkdir(parents=True, exist_ok=True)
     write(out / "press.wav", silence(0.150) + tone(880, 0.120))
-    write(out / "finish.wav", silence(0.150) + tone(660, 0.120) + silence(0.040) + tone(990, 0.120))
+    write(out / "finish.wav", silence(0.150) + tone(990, 0.120) + silence(0.040) + tone(1480, 0.120))
     write(out / "ready.wav", silence(0.150) + tone(1320, 0.070) + silence(0.070) + tone(1320, 0.070))
+    write(out / "failed.wav", silence(0.150) + (tone(880, 0.220) + silence(0.080)) * 2 + tone(880, 0.220))
 
 
 if __name__ == "__main__":

@@ -164,7 +164,7 @@ the configured command.
 ## Sound from the Pi
 
 The package ships `scanix500-beep`, which plays a short sound when a button is
-pressed (one beep for `color`, `bw` and `custom`, a double beep for `finish`, three low
+pressed (one beep for `color`, `bw` and `custom`, a double beep for `finish`, three long
 ones for `failed`).
 
 What you need: the Pi 4's 3.5 mm jack with a powered (active) speaker or

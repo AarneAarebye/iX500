@@ -45,6 +45,8 @@ def test_scan_subprocess_inherits_the_environment():
 import os
 import stat
 import subprocess
+import struct
+import sys
 import wave
 
 BEEP = DEB / "scanix500-beep.sh"
@@ -83,6 +85,37 @@ def test_wav_files_are_valid_and_differ():
             assert w.getframerate() in (22050, 44100)
             assert 0.05 <= w.getnframes() / w.getframerate() <= 1.0
     assert len({(SOUNDS / n).read_bytes() for n in ("press.wav", "finish.wav", "failed.wav", "ready.wav")}) == 4
+
+
+def _tones(path: Path) -> list[int]:
+    """The frequency (Hz) of each tone in a sound, from its zero crossings; silence separates tones unless they change pitch."""
+    with wave.open(str(path)) as w:
+        rate, data = w.getframerate(), w.readframes(w.getnframes())
+    samples = struct.unpack(f"<{len(data) // 2}h", data)
+    step, tones = rate // 50, []  # 20 ms
+    for i in range(0, len(samples) - step, step):
+        part = samples[i:i + step]
+        crossings = [k for k in range(1, step) if (part[k - 1] < 0) != (part[k] < 0)]
+        if min(max(map(abs, part[:step // 2])), max(map(abs, part[step // 2:]))) > 12000 and len(crossings) > 2:
+            tones.append(round((len(crossings) - 1) * rate / (2 * (crossings[-1] - crossings[0]))))
+    return tones
+
+
+def test_every_tone_is_high_enough_for_a_computers_own_speaker():
+    # A Mac mini's built-in speaker plays 880 Hz but was silent at 220 and 660 Hz (heard on the hub, 2026-12-30).
+    for name in ("press.wav", "finish.wav", "failed.wav", "ready.wav"):
+        tones = _tones(SOUNDS / name)
+        assert tones and min(tones) > 850, (name, tones)
+
+
+def test_make_sounds_makes_every_shipped_sound(tmp_path):
+    script = DEB.parent.parent / "scripts" / "make-sounds.py"
+    copy = tmp_path / "scripts" / "make-sounds.py"
+    copy.parent.mkdir()
+    copy.write_bytes(script.read_bytes())
+    subprocess.run([sys.executable, str(copy)], check=True)
+    made = tmp_path / "packaging" / "debian" / "sounds"
+    assert {p.name: p.read_bytes() for p in made.iterdir()} == {p.name: p.read_bytes() for p in SOUNDS.glob("*.wav")}
 
 
 def _run_beep(tmp_path, *args, aplay_body='[ "$1" = -l ] && exit 0; printf "%s\\n" "$*" >> "$LOG"', with_aplay=True):
